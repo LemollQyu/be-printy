@@ -40,7 +40,7 @@ func SetupRoutes(router *gin.Engine, printyHandler handler.PrintyHandler) {
 	customer := groupV1.Group("/customer")
 	customer.Use(auth, middleware.RequireRole(models.RoleCustomer))
 	{
-		// customer.GET("/orders", printyHandler.MyOrders)
+		customer.GET("/me", printyHandler.Me)
 		// customer.POST("/orders", printyHandler.CreateOrder)
 	}
 
@@ -48,6 +48,7 @@ func SetupRoutes(router *gin.Engine, printyHandler handler.PrintyHandler) {
 	admin := groupV1.Group("/admin")
 	admin.Use(auth, middleware.RequireRole(models.RoleAdmin))
 	{
+		admin.GET("/me", printyHandler.Me)
 		// admin.GET("/orders", printyHandler.ListAllOrders)
 		// admin.GET("/users", printyHandler.ListUsers)
 	}
