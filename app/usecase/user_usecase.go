@@ -223,48 +223,54 @@ func (uc *PrintyUsecase) VerifyAccount(ctx context.Context, rawToken string) err
 	return nil
 }
 
-// signin
-func (uc *PrintyUsecase) Signin(ctx context.Context, param *models.LoginParameter) (string, error) {
-	userEmail, err := uc.PrintyService.GetUserByEmail(ctx, param.Email)
+type SigninResult struct {
+	Token string          `json:"token"`
+	Role  models.UserRole `json:"role"`
+}
+
+func (uc *PrintyUsecase) Signin(ctx context.Context, param *models.LoginParameter) (*SigninResult, error) {
+	user, err := uc.PrintyService.GetUserByEmail(ctx, param.Email)
 	if err != nil {
 		log.Logger.WithFields(logrus.Fields{
 			"email": param.Email,
 		}).Errorf("uc.PrintyService.GetUserByEmail got error %v", err)
-		return "", err
+		return nil, err
 	}
 
 	// user tidak ada, atau tidak punya password
-	if userEmail == nil || userEmail.PasswordHash == nil {
-		return "", herr.ErrUserSigninWrong
+	if user == nil || user.PasswordHash == nil {
+		return nil, herr.ErrUserSigninWrong
 	}
 
-	isPassword, err := helper.CheckPasswordHash(param.Password, *userEmail.PasswordHash)
+	isPassword, err := helper.CheckPasswordHash(param.Password, *user.PasswordHash)
 	if err != nil {
 		log.Logger.Errorf("helper.CheckPasswordHash got error %v", err)
-		return "", err
+		return nil, err
 	}
-
-	// password salah
 	if !isPassword {
-		return "", herr.ErrUserSigninWrong
+		return nil, herr.ErrUserSigninWrong
 	}
 
-	// check user verified
-	if !userEmail.IsEmailVerified {
-		return "", herr.ErrAccountNotVerified
+	if !user.IsEmailVerified {
+		return nil, herr.ErrAccountNotVerified
 	}
 
-	// generate token session (raw dikirim ke client, hash disimpan di DB)
 	rawToken, tokenHash, err := helper.GenerateSessionToken()
 	if err != nil {
 		log.Logger.Errorf("helper.GenerateSessionToken got error %v", err)
-		return "", err
+		return nil, err
+	}
+
+	// session admin lebih pendek
+	ttl := 1 * time.Hour
+	if user.Role == models.RoleAdmin {
+		ttl = 30 * time.Minute
 	}
 
 	session := &models.Session{
-		UserID:    userEmail.ID,
+		UserID:    user.ID,
 		TokenHash: tokenHash,
-		ExpiresAt: time.Now().Add(1 * time.Hour),
+		ExpiresAt: time.Now().Add(ttl),
 	}
 	if param.IPAddress != "" {
 		session.IPAddress = &param.IPAddress
@@ -275,13 +281,12 @@ func (uc *PrintyUsecase) Signin(ctx context.Context, param *models.LoginParamete
 
 	if err := uc.PrintyService.CreateSession(ctx, session); err != nil {
 		log.Logger.WithFields(logrus.Fields{
-			"user_id": userEmail.ID,
+			"user_id": user.ID,
 		}).Errorf("uc.PrintyService.CreateSession got error %v", err)
-		return "", err
+		return nil, err
 	}
 
-	return rawToken, nil
-
+	return &SigninResult{Token: rawToken, Role: user.Role}, nil
 }
 
 func (uc *PrintyUsecase) ValidateSession(ctx context.Context, rawToken string) (*models.User, error) {

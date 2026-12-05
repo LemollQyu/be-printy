@@ -109,7 +109,7 @@ func (h *PrintyHandler) SendTokenVerifyAccount(c *gin.Context) {
 	helper.OK(c, "If the email is registered and not yet verified, a verification link has been sent", nil)
 }
 
-// login
+// login (customer & admin)
 func (h *PrintyHandler) Login(c *gin.Context) {
 	var param models.LoginParameter
 
@@ -126,7 +126,7 @@ func (h *PrintyHandler) Login(c *gin.Context) {
 		UserAgent: c.Request.UserAgent(),
 	}
 
-	token, err := h.PrintyUsecase.Signin(c.Request.Context(), loginParam)
+	result, err := h.PrintyUsecase.Signin(c.Request.Context(), loginParam)
 	if err != nil {
 		switch {
 		case errors.Is(err, herr.ErrUserSigninWrong),
@@ -134,10 +134,15 @@ func (h *PrintyHandler) Login(c *gin.Context) {
 			helper.BadRequest(c, err.Error(), nil)
 		default:
 			log.Logger.Error("printyHandler: Login ", err.Error())
+			helper.InternalError(c)
 		}
 		return
 	}
-	helper.OK(c, "success", gin.H{"token": token})
+
+	helper.OK(c, "success", gin.H{
+		"token": result.Token,
+		"role":  result.Role,
+	})
 }
 
 func (h *PrintyHandler) Me(c *gin.Context) {
@@ -153,5 +158,6 @@ func (h *PrintyHandler) Me(c *gin.Context) {
 		"full_name":  user.FullName,
 		"email":      user.Email,
 		"avatar_url": user.AvatarURL,
+		"role":       user.Role,
 	})
 }

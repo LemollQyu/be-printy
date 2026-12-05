@@ -43,3 +43,32 @@ func AuthMiddleware(validate SessionValidator) gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// RequireRole harus dipasang SETELAH AuthMiddleware
+func RequireRole(allowed ...models.UserRole) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		val, exists := c.Get(CtxUserKey)
+		if !exists {
+			helper.Unauthorized(c, "Unauthorized")
+			c.Abort()
+			return
+		}
+
+		user, ok := val.(*models.User)
+		if !ok || user == nil {
+			helper.Unauthorized(c, "Unauthorized")
+			c.Abort()
+			return
+		}
+
+		for _, r := range allowed {
+			if user.Role == r {
+				c.Next()
+				return
+			}
+		}
+
+		helper.Forbidden(c, "Forbidden")
+		c.Abort()
+	}
+}

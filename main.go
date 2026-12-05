@@ -39,7 +39,7 @@ func main() {
 	router := gin.New()
 	router.Use(gin.Recovery())
 	router.Use(gin.Logger())
-	router.Use(middleware.CORS([]string{"http://localhost:3000", cfg.App.BaseUrl}))
+	router.Use(middleware.CORS([]string{"http://localhost:3000", cfg.App.BaseUrl, "http://192.168.0.110:3000"}))
 	router.Static("/public", "./public")
 
 	routes.SetupRoutes(router, *printyHandler)
